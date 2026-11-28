@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b2b">
+<title>SGTP GAME</title>
+<style>
+:root{--gold:#ffd166;--cyan:#67e8f9;--panel:#14243a;--line:#35506d}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1422;color:#eef6ff;font-family:system-ui,Arial}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr auto;background:radial-gradient(circle at 50% 30%,#1b3550,#0b1422 72%)}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#101c2dcc;border-bottom:1px solid var(--line);gap:8px}
+.brand{font-weight:900;letter-spacing:2px;color:var(--gold)}.stats{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}.stat b{color:var(--cyan)}
+#scene{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+canvas{width:100%;height:100%;max-width:1100px;object-fit:contain;border:1px solid #38536e;border-radius:14px;background:#193c36;box-shadow:0 12px 40px #0008;touch-action:none}
+#hud{position:absolute;left:14px;top:14px;display:flex;gap:6px;flex-wrap:wrap;max-width:65%}
+.pill{background:#0c182bd9;border:1px solid #48627d;border-radius:9px;padding:6px 9px;font-size:11px}
+#toast{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#081321ed;border:1px solid #66819b;border-radius:12px;padding:9px 14px;font-size:12px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:#101c2dcc;border-top:1px solid var(--line)}
+.controls{display:flex;gap:6px;align-items:center}.btn{border:1px solid #55718c;background:linear-gradient(#29425c,#172b42);color:#fff;border-radius:10px;padding:10px 13px;font-weight:700;min-width:42px;box-shadow:inset 0 1px #ffffff22}
+.btn:active{transform:translateY(1px);filter:brightness(1.3)}.btn.gold{color:#211900;background:linear-gradient(#ffe29a,#dba83d);border-color:#ffe29a}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:650px){header{padding:6px 8px}.stats{gap:6px;font-size:10px}footer{padding:6px}.btn{padding:9px 10px;min-width:36px;font-size:11px}.pill{font-size:10px}}
+</style></head>
+<body><div id="app">
+<header><div class="brand">SGTP <span style="color:#fff">GAME</span></div><div class="stats">
+<span class="stat">LV <b id="lv">1</b></span><span class="stat">XP <b id="xp">0</b></span><span class="stat">GOLD <b id="gold">30</b></span><span class="stat">SGTP <b id="sgtp">0.00000000</b></span>
+</div></header>
+<div id="scene"><canvas id="game" width="960" height="540"></canvas><div id="hud"><span class="pill">🌲 Kayu: <b id="wood">0</b></span><span class="pill">🪨 Batu: <b id="stone">0</b></span><span class="pill">⚔️ Slime: <b id="kills">0</b></span></div><div id="toast"></div></div>
+<footer><div class="controls">
+<button class="btn" data-move="up">▲</button><button class="btn" data-move="left">◀</button><button class="btn" data-move="down">▼</button><button class="btn" data-move="right">▶</button>
+</div><div class="actions"><button class="btn" id="gather">AMBIL</button><button class="btn" id="attack">SERANG</button><button class="btn gold" id="quest">KLAIM MISI</button><button class="btn" id="save">SIMPAN</button></div></footer>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const $=id=>document.getElementById(id);
+const defaults={x:480,y:270,lv:1,xp:0,gold:30,sgtp:0,wood:0,stone:0,kills:0,claimed:[]};
+let s={...defaults,...JSON.parse(localStorage.getItem('sgtp_save')||'{}')};
+let keys={},toastTimer;
+const nodes=[{x:190,y:160,t:'tree'},{x:280,y:380,t:'rock'},{x:730,y:160,t:'tree'},{x:790,y:370,t:'rock'},{x:430,y:110,t:'tree'},{x:560,y:420,t:'rock'}];
+let slimes=[{x:650,y:270,hp:2},{x:340,y:230,hp:2},{x:580,y:130,hp:2}];
+function msg(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1700)}
+function save(){localStorage.setItem('sgtp_save',JSON.stringify(s));msg('Progress tersimpan di perangkat ini.')}
+function ui(){['lv','xp','gold','wood','stone','kills'].forEach(k=>$(k).textContent=s[k]);$('sgtp').textContent=Number(s.sgtp).toFixed(8)}
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+function draw(){
+ctx.clearRect(0,0,960,540);
+rect(0,0,960,540,'#244d43');
+for(let y=0;y<540;y+=48)for(let x=0;x<960;x+=48){ctx.strokeStyle='#ffffff0b';ctx.strokeRect(x,y,48,48)}
+// path and decorative grass
+ctx.fillStyle='#b69a68';ctx.beginPath();ctx.moveTo(0,420);ctx.quadraticCurveTo(350,340,520,540);ctx.lineTo(700,540);ctx.quadraticCurveTo(430,300,0,360);ctx.fill();
+for(let i=0;i<70;i++){let x=(i*137)%950,y=(i*83)%530;rect(x,y,3,7,'#70a56a')}
+nodes.forEach(n=>{if(n.t==='tree'){rect(n.x-8,n.y+12,16,24,'#795438');rect(n.x-27,n.y-18,54,42,'#236d49');rect(n.x-18,n.y-29,36,22,'#32865a');rect(n.x-10,n.y-35,20,14,'#4b9c67')}else{rect(n.x-23,n.y-10,46,27,'#71818a');rect(n.x-13,n.y-20,25,15,'#98a6aa');rect(n.x-5,n.y-27,12,8,'#bdc6c5')}});
+slimes.forEach(m=>{if(m.hp>0){ctx.fillStyle='#4bd69a';ctx.beginPath();ctx.ellipse(m.x,m.y,19,14,0,0,Math.PI*2);ctx.fill();rect(m.x-8,m.y-3,4,4,'#102d37');rect(m.x+6,m.y-3,4,4,'#102d37');}});
+// player shadow and avatar
+ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(s.x,s.y+18,15,6,0,0,7);ctx.fill();
+rect(s.x-10,s.y-17,20,28,'#e6b35f');rect(s.x-9,s.y-28,18,15,'#f0c99b');rect(s.x-11,s.y-31,22,7,'#253b59');rect(s.x-6,s.y-10,5,5,'#263d5b');rect(s.x+2,s.y-10,5,5,'#263d5b');
+ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('PETUALANG',s.x,s.y-39);
+}
+function move(dx,dy){s.x=Math.max(25,Math.min(935,s.x+dx));s.y=Math.max(40,Math.min(510,s.y+dy));draw()}
+document.querySelectorAll('[data-move]').forEach(b=>{let d=b.dataset.move,dx=d==='left'?-16:d==='right'?16:0,dy=d==='up'?-16:d==='down'?16:0;b.addEventListener('click',()=>move(dx,dy));});
+document.addEventListener('keydown',e=>{let d={ArrowUp:[0,-16],w:[0,-16],ArrowDown:[0,16],s:[0,16],ArrowLeft:[-16,0],a:[-16,0],ArrowRight:[16,0],d:[16,0]}[e.key];if(d){e.preventDefault();move(...d)}});
+$('gather').onclick=()=>{let near=nodes.find(n=>Math.hypot(n.x-s.x,n.y-s.y)<65);if(!near){msg('Dekati pohon atau batu terlebih dahulu.');return}if(near.t==='tree'){s.wood++;s.xp+=5;msg('+1 Kayu, +5 XP')}else{s.stone++;s.xp+=5;msg('+1 Batu, +5 XP')}level();ui();draw()};
+$('attack').onclick=()=>{let m=slimes.find(m=>m.hp>0&&Math.hypot(m.x-s.x,m.y-s.y)<75);if(!m){msg('Dekati slime untuk menyerang.');return}m.hp--;if(m.hp<=0){s.kills++;s.xp+=15;s.gold+=5;msg('Slime dikalahkan! +15 XP +5 Gold')}else msg('Serangan mengenai slime!');level();ui();draw()};
+function level(){while(s.xp>=s.lv*50){s.xp-=s.lv*50;s.lv++;msg('Naik level! Level '+s.lv)}}
+$('quest').onclick=()=>{let quests=[{id:'q_wood',name:'Kumpulkan 3 kayu',ok:s.wood>=3,reward:10},{id:'q_slim',name:'Kalahkan 2 slime',ok:s.kills>=2,reward:20},{id:'q_stone',name:'Kumpulkan 3 batu',ok:s.stone>=3,reward:10}];let q=quests.find(q=>q.ok&&!s.claimed.includes(q.id));if(!q){msg('Belum ada misi baru yang siap diklaim.');return}s.claimed.push(q.id);s.gold+=q.reward;s.xp+=10;level();msg(q.name+': hadiah '+q.reward+' Gold +10 XP');ui()};
+$('save').onclick=save;
+window.gamePause=()=>save();ui();draw();
+})();
+</script></body></html>
